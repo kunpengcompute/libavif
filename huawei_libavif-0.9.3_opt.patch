@@ -1,0 +1,32 @@
+diff --git a/src/reformat.c b/src/reformat.c
+index ea19b98..451552f 100644
+--- a/src/reformat.c
++++ b/src/reformat.c
+@@ -6,7 +6,7 @@
+ #include <assert.h>
+ #include <math.h>
+ #include <string.h>
+-
++#include<omp.h>
+ struct YUVBlock
+ {
+     float y;
+@@ -202,14 +202,14 @@ avifResult avifImageRGBToYUV(avifImage * image, const avifRGBImage * rgb)
+     const float kr = state.kr;
+     const float kg = state.kg;
+     const float kb = state.kb;
+-
+-    struct YUVBlock yuvBlock[2][2];
+-    float rgbPixel[3];
+     const float rgbMaxChannelF = state.rgbMaxChannelF;
+-    uint8_t ** yuvPlanes = image->yuvPlanes;
+     uint32_t * yuvRowBytes = image->yuvRowBytes;
++#pragma omp parallel for schedule(dynamic) num_threads(8) if(image->height >= 160)
+     for (uint32_t outerJ = 0; outerJ < image->height; outerJ += 2) {
+         for (uint32_t outerI = 0; outerI < image->width; outerI += 2) {
++            float rgbPixel[3];
++            struct YUVBlock yuvBlock[2][2];
++            uint8_t ** yuvPlanes = image->yuvPlanes;
+             int blockW = 2, blockH = 2;
+             if ((outerI + 1) >= image->width) {
+                 blockW = 1;
