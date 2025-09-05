@@ -1,0 +1,901 @@
+diff --git a/.gitignore b/.gitignore
+index e9333a8ee5..434be49f5a 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -7 +7,2 @@ cmbuild
+ TAGS
++aom_build/
+\ No newline at end of file
+diff --git a/aom_dsp/arm/avg_neon.c b/aom_dsp/arm/avg_neon.c
+index 616e39580e..ffd385ce72 100644
+--- a/aom_dsp/arm/avg_neon.c
++++ b/aom_dsp/arm/avg_neon.c
+@@ -20,3 +20,3 @@ unsigned int aom_avg_4x4_neon(const uint8_t *a, int a_stride) {
+   const uint8x16_t b = load_unaligned_u8q(a, a_stride);
+-  const uint16x8_t c = vaddl_u8(vget_low_u8(b), vget_high_u8(b));
++  const uint16x8_t c = vpaddlq_u8(b);
+ #if defined(__aarch64__)
+diff --git a/aom_dsp/arm/intrapred_neon.c b/aom_dsp/arm/intrapred_neon.c
+index 945e7e48ee..ac7533ced1 100644
+--- a/aom_dsp/arm/intrapred_neon.c
++++ b/aom_dsp/arm/intrapred_neon.c
+@@ -17,3 +17,3 @@
+ #include "aom/aom_integer.h"
+-
++#include "aom_dsp/arm/utils.h"
+ //------------------------------------------------------------------------------
+@@ -854,5 +854,3 @@ static AOM_FORCE_INLINE void dr_prediction_z1_HxW_internal_neon(
+     res.val[1] = vmlaq_u16(a32.val[1], diff.val[1], shift);
+-    uint8x16_t v_temp =
+-        vcombine_u8(vshrn_n_u16(res.val[0], 5), vshrn_n_u16(res.val[1], 5));
+-
++    uint8x16_t v_temp = vshrn_high_n_u16(vshrn_n_u16(res.val[0], 5), res.val[1], 5);
+     uint8x16_t mask = vld1q_u8(BaseMask[base_max_diff]);
+@@ -942,4 +940,3 @@ static AOM_FORCE_INLINE void dr_prediction_z1_32xN_internal_neon(
+ 
+-        res16[jj] =
+-            vcombine_u8(vshrn_n_u16(res.val[0], 5), vshrn_n_u16(res.val[1], 5));
++        res16[jj] = vshrn_high_n_u16(vshrn_n_u16(res.val[0], 5), res.val[1], 5);
+       }
+@@ -1042,4 +1039,3 @@ static void dr_prediction_z1_64xN_neon(int N, uint8_t *dst, ptrdiff_t stride,
+         res.val[1] = vmlaq_u16(a32.val[1], diff.val[1], shift);
+-        uint8x16_t v_temp =
+-            vcombine_u8(vshrn_n_u16(res.val[0], 5), vshrn_n_u16(res.val[1], 5));
++        uint8x16_t v_temp = vshrn_high_n_u16(vshrn_n_u16(res.val[0], 5), res.val[1], 5);
+ 
+@@ -1499,4 +1495,3 @@ static void dr_prediction_z2_HxW_neon(int H, int W, uint8_t *dst,
+         res.val[1] = vmlaq_u16(a32.val[1], diff.val[1], shift.val[1]);
+-        resx =
+-            vcombine_u8(vshrn_n_u16(res.val[0], 5), vshrn_n_u16(res.val[1], 5));
++        resx = vshrn_high_n_u16(vshrn_n_u16(res.val[0], 5), res.val[1], 5);
+       } else {
+@@ -3031,3 +3026,3 @@ static INLINE void smooth_pred_8xh(const uint8x16_t *pixels,
+ 
+-    uint32x4_t s0 = vaddl_u16(vget_low_u16(s01), vget_low_u16(sum0));
++    uint32x4_t s0 = vaddl_low_u16(s01, sum0);
+ #if defined(__aarch64__)
+@@ -3038,3 +3033,3 @@ static INLINE void smooth_pred_8xh(const uint8x16_t *pixels,
+ 
+-    sum0 = vcombine_u16(vqrshrn_n_u32(s0, 9), vqrshrn_n_u32(s1, 9));
++    sum0 = vqrshrn_high_n_u32(vqrshrn_n_u32(s0, 9), s1, 9);
+     uint8x8_t predsh = vqmovn_u16(sum0);
+@@ -3123,3 +3118,3 @@ static INLINE void smooth_predictor_wxh(uint8_t *dst, ptrdiff_t stride,
+ 
+-      pred_lo = vaddl_u16(vget_low_u16(pred_m1), vget_low_u16(pred_m2));
++      pred_lo = vaddl_low_u16(pred_m1, pred_m2);
+ #if defined(__aarch64__)
+@@ -3137,3 +3132,3 @@ static INLINE void smooth_predictor_wxh(uint8_t *dst, ptrdiff_t stride,
+ 
+-      pred_lo = vaddw_u16(pred_lo, vget_low_u16(swxtr));
++      pred_lo = vaddw_low_u16(pred_lo, swxtr);
+ #if defined(__aarch64__)
+diff --git a/aom_dsp/arm/mem_neon.h b/aom_dsp/arm/mem_neon.h
+index c8236dad3a..3027158406 100644
+--- a/aom_dsp/arm/mem_neon.h
++++ b/aom_dsp/arm/mem_neon.h
+@@ -59,8 +59,6 @@ static INLINE void load_u8_8x16(const uint8_t *s, ptrdiff_t p,
+   *s0 = vld1q_u8(s);
+-  s += p;
+-  *s1 = vld1q_u8(s);
+-  s += p;
+-  *s2 = vld1q_u8(s);
+-  s += p;
+-  *s3 = vld1q_u8(s);
++  *s1 = vld1q_u8(s + p);
++  *s2 = vld1q_u8(s + 2 * p);
++  *s3 = vld1q_u8(s + 3 * p);
++  s += 3 * p;
+ }
+@@ -71,8 +69,6 @@ static INLINE void load_u8_8x4(const uint8_t *s, const ptrdiff_t p,
+   *s0 = vld1_u8(s);
+-  s += p;
+-  *s1 = vld1_u8(s);
+-  s += p;
+-  *s2 = vld1_u8(s);
+-  s += p;
+-  *s3 = vld1_u8(s);
++  *s1 = vld1_u8(s + p);
++  *s2 = vld1_u8(s + 2 * p);
++  *s3 = vld1_u8(s + 3 * p);
++  s += 3 * p;
+ }
+@@ -172,8 +168,6 @@ static INLINE void store_u8_8x4(uint8_t *s, ptrdiff_t p, const uint8x8_t s0,
+   vst1_u8(s, s0);
+-  s += p;
+-  vst1_u8(s, s1);
+-  s += p;
+-  vst1_u8(s, s2);
+-  s += p;
+-  vst1_u8(s, s3);
++  vst1_u8(s + p, s1);
++  vst1_u8(s + 2 * p, s2);
++  vst1_u8(s + 3 * p, s3);
++  s = s +  3 * p;
+ }
+@@ -184,8 +178,6 @@ static INLINE void store_u8_8x16(uint8_t *s, ptrdiff_t p, const uint8x16_t s0,
+   vst1q_u8(s, s0);
+-  s += p;
+-  vst1q_u8(s, s1);
+-  s += p;
+-  vst1q_u8(s, s2);
+-  s += p;
+-  vst1q_u8(s, s3);
++  vst1q_u8(s + p, s1);
++  vst1q_u8(s + 2 * p, s2);
++  vst1q_u8(s + 3 * p, s3);
++  s += 3 * p;
+ }
+@@ -320,17 +312,8 @@ static INLINE void load_s16_8x4(const int16_t *s, ptrdiff_t p,
+ static INLINE uint8x16_t load_unaligned_u8q(const uint8_t *buf, int stride) {
+-  uint32_t a;
+   uint32x4_t a_u32 = vdupq_n_u32(0);
+   if (stride == 4) return vld1q_u8(buf);
+-  memcpy(&a, buf, 4);
+-  buf += stride;
+-  a_u32 = vsetq_lane_u32(a, a_u32, 0);
+-  memcpy(&a, buf, 4);
+-  buf += stride;
+-  a_u32 = vsetq_lane_u32(a, a_u32, 1);
+-  memcpy(&a, buf, 4);
+-  buf += stride;
+-  a_u32 = vsetq_lane_u32(a, a_u32, 2);
+-  memcpy(&a, buf, 4);
+-  buf += stride;
+-  a_u32 = vsetq_lane_u32(a, a_u32, 3);
++  a_u32 = vld1q_lane_u32((uint32_t *)buf, a_u32, 0);
++  a_u32 = vld1q_lane_u32((uint32_t *)(buf + stride), a_u32, 1);
++  a_u32 = vld1q_lane_u32((uint32_t *)(buf + stride * 2), a_u32, 2);
++  a_u32 = vld1q_lane_u32((uint32_t *)(buf + stride * 3), a_u32, 3);
+   return vreinterpretq_u8_u32(a_u32);
+@@ -370,15 +353,6 @@ static INLINE void load_unaligned_u8_4x4(const uint8_t *buf, int stride,
+                                          uint32x2_t *tu0, uint32x2_t *tu1) {
+-  uint32_t a;
+-
+-  memcpy(&a, buf, 4);
+-  buf += stride;
+-  *tu0 = vset_lane_u32(a, *tu0, 0);
+-  memcpy(&a, buf, 4);
+-  buf += stride;
+-  *tu0 = vset_lane_u32(a, *tu0, 1);
+-  memcpy(&a, buf, 4);
+-  buf += stride;
+-  *tu1 = vset_lane_u32(a, *tu1, 0);
+-  memcpy(&a, buf, 4);
+-  *tu1 = vset_lane_u32(a, *tu1, 1);
++  *tu0 = vld1_lane_u32((uint32_t *)buf, *tu0, 0);
++  *tu0 = vld1_lane_u32((uint32_t *)(buf + stride), *tu0, 1);
++  *tu1 = vld1_lane_u32((uint32_t *)(buf + 2 * stride), *tu1, 0);
++  *tu1 = vld1_lane_u32((uint32_t *)(buf + 3 * stride), *tu1, 1);
+ }
+@@ -527,4 +501,12 @@ static INLINE int16x8_t load_tran_low_to_s16q(const tran_low_t *buf) {
+   const int16x4_t s0 = vmovn_s32(v0);
+-  const int16x4_t s1 = vmovn_s32(v1);
+-  return vcombine_s16(s0, s1);
++  return vmovn_high_s32(s0, v1);
++}
++
++static inline int32x4_t vmovl_low_s16(int16x8_t __b) {
++  int32x4_t __result;
++  __asm__("sshll %0.4s, %1.4h,#0"
++          : "=w"(__result)
++          : "w"(__b)
++          : /* No clobbers */);
++  return __result;
+ }
+@@ -532,4 +514,4 @@ static INLINE int16x8_t load_tran_low_to_s16q(const tran_low_t *buf) {
+ static INLINE void store_s16q_to_tran_low(tran_low_t *buf, const int16x8_t a) {
+-  const int32x4_t v0 = vmovl_s16(vget_low_s16(a));
+-  const int32x4_t v1 = vmovl_s16(vget_high_s16(a));
++  const int32x4_t v0 = vmovl_low_s16(a);
++  const int32x4_t v1 = vmovl_high_s16(a);
+   vst1q_s32(buf, v0);
+diff --git a/aom_dsp/arm/sum_squares_neon.c b/aom_dsp/arm/sum_squares_neon.c
+index 0b7337a941..630b6aad66 100644
+--- a/aom_dsp/arm/sum_squares_neon.c
++++ b/aom_dsp/arm/sum_squares_neon.c
+@@ -16,3 +16,3 @@
+ #include "config/aom_dsp_rtcd.h"
+-
++#include "utils.h"
+ static INLINE uint32x4_t sum_squares_i16_4x4_neon(const int16_t *src,
+@@ -80,10 +80,6 @@ uint64_t aom_sum_squares_2d_i16_nxn_neon(const int16_t *src, int stride,
+       const int16x8_t v_val_3 = vld1q_s16(b + 3 * stride);
+-      const int16x4_t v_val_0_lo = vget_low_s16(v_val_0);
+-      const int16x4_t v_val_1_lo = vget_low_s16(v_val_1);
+-      const int16x4_t v_val_2_lo = vget_low_s16(v_val_2);
+-      const int16x4_t v_val_3_lo = vget_low_s16(v_val_3);
+-      int32x4_t v_sum_01 = vmull_s16(v_val_0_lo, v_val_0_lo);
+-      v_sum_01 = vmlal_s16(v_sum_01, v_val_1_lo, v_val_1_lo);
+-      int32x4_t v_sum_23 = vmull_s16(v_val_2_lo, v_val_2_lo);
+-      v_sum_23 = vmlal_s16(v_sum_23, v_val_3_lo, v_val_3_lo);
++      int32x4_t v_sum_01 = vmull_low_s16(v_val_0, v_val_0);
++      v_sum_01 = vmlal_low_s16(v_sum_01, v_val_1, v_val_1);
++      int32x4_t v_sum_23 = vmull_low_s16(v_val_2, v_val_2);
++      v_sum_23 = vmlal_low_s16(v_sum_23, v_val_3, v_val_3);
+ #if defined(__aarch64__)
+diff --git a/aom_dsp/arm/utils.h b/aom_dsp/arm/utils.h
+new file mode 100644
+index 0000000000..fdbb006920
+--- /dev/null
++++ b/aom_dsp/arm/utils.h
+@@ -0,0 +1,97 @@
++#ifndef AOM_AOM_DSP_ARM_UTILS_NEON_H_
++#define AOM_AOM_DSP_ARM_UTILS_NEON_H_
++#include <arm_neon.h>
++#pragma once
++static inline int32x4_t vmlsl_low_s16(int32x4_t __a, int16x8_t __b,
++                                      int16x8_t __c) {
++  int32x4_t __result;
++  __asm__("smlsl %0.4s, %2.4h, %3.4h"
++          : "=w"(__result)
++          : "0"(__a), "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline int32x4_t vaddw_low_s16(int32x4_t __b, int16x8_t __c) {
++  int32x4_t __result;
++  __asm__("saddw %0.4s, %1.4s, %2.4h"
++          : "=w"(__result)
++          : "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline uint32x4_t vaddw_low_u16(uint32x4_t __b, uint16x8_t __c) {
++  uint32x4_t __result;
++  __asm__("uaddw %0.4s, %1.4s, %2.4h"
++          : "=w"(__result)
++          : "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline int32x4_t vmull_low_s16(int16x8_t __b, int16x8_t __c) {
++  int32x4_t __result;
++  __asm__("smull %0.4s, %1.4h, %2.4h"
++          : "=w"(__result)
++          : "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline uint32x4_t vaddl_low_u16(uint16x8_t __b, uint16x8_t __c) {
++  uint32x4_t __result;
++  __asm__("uaddl %0.4s, %1.4h, %2.4h"
++          : "=w"(__result)
++          : "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline int32x4_t vaddl_low_s16(int16x8_t __b, int16x8_t __c) {
++  int32x4_t __result;
++  __asm__("saddl %0.4s, %1.4h, %2.4h"
++          : "=w"(__result)
++          : "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline int32x4_t vsubl_low_s16(int16x8_t __b, int16x8_t __c) {
++  int32x4_t __result;
++  __asm__("ssubl %0.4s, %1.4h, %2.4h"
++          : "=w"(__result)
++          : "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline int32x4_t vmlal_low_s16(int32x4_t __a, int16x8_t __b, int16x8_t __c) {
++  int32x4_t __result;
++  __asm__("smlal %0.4s, %2.4h, %3.4h"
++          : "=w"(__result)
++          : "0"(__a), "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline uint16x8_t vsubl_low_u8(uint8x16_t __b, uint8x16_t __c) {
++  uint16x8_t __result;
++  __asm__("usubl %0.8h, %1.8b, %2.8b"
++          : "=w"(__result)
++          : "w"(__b), "w"(__c)
++          : /* No clobbers */);
++  return __result;
++}
++
++static inline int64x2_t vaddl_low_high_s32(int32x4_t in) {
++  int64x2_t __result;
++  __asm__("ext v1.16b, %1.16b, %1.16b, #8\n\t"
++          "saddl %0.2d, %1.2s,v1.2s\n\t"
++          : "=w"(__result)
++          : "w"(in)
++          : "v1");
++  return __result;
++}
++
++#endif
+\ No newline at end of file
+diff --git a/aom_dsp/arm/variance_neon.c b/aom_dsp/arm/variance_neon.c
+index 3a95ba28a1..a5d6cc0944 100644
+--- a/aom_dsp/arm/variance_neon.c
++++ b/aom_dsp/arm/variance_neon.c
+@@ -18,3 +18,3 @@
+ #include "aom_ports/mem.h"
+-
++#include "aom_dsp/arm/utils.h"
+ // w * h must be less than 2048 or local variable v_sum may overflow.
+@@ -35,6 +35,4 @@ static void variance_neon_w8(const uint8_t *a, int a_stride, const uint8_t *b,
+       v_sum = vaddq_s16(v_sum, sv_diff);
+-      v_sse_lo =
+-          vmlal_s16(v_sse_lo, vget_low_s16(sv_diff), vget_low_s16(sv_diff));
+-      v_sse_hi =
+-          vmlal_s16(v_sse_hi, vget_high_s16(sv_diff), vget_high_s16(sv_diff));
++      v_sse_lo = vmlal_low_s16(v_sse_lo, sv_diff, sv_diff);
++      v_sse_hi = vmlal_high_s16(v_sse_hi, sv_diff, sv_diff);
+     }
+@@ -44,4 +42,4 @@ static void variance_neon_w8(const uint8_t *a, int a_stride, const uint8_t *b,
+ 
+-  *sum = horizontal_add_s16x8(v_sum);
+-  *sse = (unsigned int)horizontal_add_s32x4(vaddq_s32(v_sse_lo, v_sse_hi));
++  *sum = vaddvq_s32(vpaddlq_s16(v_sum));
++  *sse = (unsigned int)vaddvq_s32(vaddq_s32(v_sse_lo, v_sse_hi));
+ }
+@@ -180,6 +178,6 @@ unsigned int aom_variance16x8_neon(const unsigned char *src_ptr,
+ 
+-    q11u16 = vsubl_u8(vget_low_u8(q0u8), vget_low_u8(q2u8));
+-    q12u16 = vsubl_u8(vget_high_u8(q0u8), vget_high_u8(q2u8));
+-    q13u16 = vsubl_u8(vget_low_u8(q1u8), vget_low_u8(q3u8));
+-    q14u16 = vsubl_u8(vget_high_u8(q1u8), vget_high_u8(q3u8));
++    q11u16 = vsubl_low_u8(q0u8, q2u8);
++    q12u16 = vsubl_high_u8(q0u8, q2u8);
++    q13u16 = vsubl_low_u8(q1u8, q3u8);
++    q14u16 = vsubl_high_u8(q1u8, q3u8);
+ 
+@@ -444,5 +442,5 @@ static void variance_neon_w4x4(const uint8_t *a, int a_stride, const uint8_t *b,
+     const int16x8_t diff_lo_s16 =
+-        vreinterpretq_s16_u16(vsubl_u8(vget_low_u8(a_u8), vget_low_u8(b_u8)));
++        vreinterpretq_s16_u16(vsubl_low_u8(a_u8, b_u8));
+     const int16x8_t diff_hi_s16 =
+-        vreinterpretq_s16_u16(vsubl_u8(vget_high_u8(a_u8), vget_high_u8(b_u8)));
++        vreinterpretq_s16_u16(vsubl_high_u8(a_u8, b_u8));
+ 
+@@ -451,11 +449,7 @@ static void variance_neon_w4x4(const uint8_t *a, int a_stride, const uint8_t *b,
+ 
+-    sse_s32 = vmlal_s16(sse_s32, vget_low_s16(diff_lo_s16),
+-                        vget_low_s16(diff_lo_s16));
+-    sse_s32 = vmlal_s16(sse_s32, vget_high_s16(diff_lo_s16),
+-                        vget_high_s16(diff_lo_s16));
++    sse_s32 = vmlal_low_s16(sse_s32, diff_lo_s16, diff_lo_s16);
++    sse_s32 = vmlal_high_s16(sse_s32, diff_lo_s16, diff_lo_s16);
+ 
+-    sse_s32 = vmlal_s16(sse_s32, vget_low_s16(diff_hi_s16),
+-                        vget_low_s16(diff_hi_s16));
+-    sse_s32 = vmlal_s16(sse_s32, vget_high_s16(diff_hi_s16),
+-                        vget_high_s16(diff_hi_s16));
++    sse_s32 = vmlal_low_s16(sse_s32, diff_hi_s16, diff_hi_s16);
++    sse_s32 = vmlal_high_s16(sse_s32, diff_hi_s16, diff_hi_s16);
+ 
+@@ -492,6 +486,4 @@ static void variance_neon_w16(const uint8_t *a, int a_stride, const uint8_t *b,
+ 
+-      const int16x8_t diff_lo_s16 =
+-          vreinterpretq_s16_u16(vsubl_u8(vget_low_u8(a_u8), vget_low_u8(b_u8)));
+-      const int16x8_t diff_hi_s16 = vreinterpretq_s16_u16(
+-          vsubl_u8(vget_high_u8(a_u8), vget_high_u8(b_u8)));
++      const int16x8_t diff_lo_s16 = vreinterpretq_s16_u16(vsubl_low_u8(a_u8, b_u8));
++      const int16x8_t diff_hi_s16 = vreinterpretq_s16_u16(vsubl_high_u8(a_u8, b_u8));
+ 
+@@ -500,11 +492,7 @@ static void variance_neon_w16(const uint8_t *a, int a_stride, const uint8_t *b,
+ 
+-      sse_s32 = vmlal_s16(sse_s32, vget_low_s16(diff_lo_s16),
+-                          vget_low_s16(diff_lo_s16));
+-      sse_s32 = vmlal_s16(sse_s32, vget_high_s16(diff_lo_s16),
+-                          vget_high_s16(diff_lo_s16));
++      sse_s32 = vmlal_low_s16(sse_s32, diff_lo_s16, diff_lo_s16);
++      sse_s32 = vmlal_high_s16(sse_s32, diff_lo_s16, diff_lo_s16);
+ 
+-      sse_s32 = vmlal_s16(sse_s32, vget_low_s16(diff_hi_s16),
+-                          vget_low_s16(diff_hi_s16));
+-      sse_s32 = vmlal_s16(sse_s32, vget_high_s16(diff_hi_s16),
+-                          vget_high_s16(diff_hi_s16));
++      sse_s32 = vmlal_low_s16(sse_s32, diff_hi_s16, diff_hi_s16);
++      sse_s32 = vmlal_high_s16(sse_s32, diff_hi_s16, diff_hi_s16);
+     }
+@@ -545,10 +533,6 @@ static void variance_neon_w8x2(const uint8_t *a, int a_stride, const uint8_t *b,
+     sum_s16 = vaddq_s16(sum_s16, diff_1_s16);
+-    sse_s32 =
+-        vmlal_s16(sse_s32, vget_low_s16(diff_0_s16), vget_low_s16(diff_0_s16));
+-    sse_s32 =
+-        vmlal_s16(sse_s32, vget_low_s16(diff_1_s16), vget_low_s16(diff_1_s16));
+-    sse_s32 = vmlal_s16(sse_s32, vget_high_s16(diff_0_s16),
+-                        vget_high_s16(diff_0_s16));
+-    sse_s32 = vmlal_s16(sse_s32, vget_high_s16(diff_1_s16),
+-                        vget_high_s16(diff_1_s16));
++    sse_s32 = vmlal_low_s16(sse_s32, diff_0_s16, diff_0_s16);
++    sse_s32 = vmlal_low_s16(sse_s32, diff_1_s16, diff_1_s16);
++    sse_s32 = vmlal_high_s16(sse_s32, diff_0_s16, diff_0_s16);
++    sse_s32 = vmlal_high_s16(sse_s32, diff_1_s16, diff_1_s16);
+     a += a_stride + a_stride;
+diff --git a/av1/common/arm/av1_inv_txfm_neon.c b/av1/common/arm/av1_inv_txfm_neon.c
+index 4bc9fa2243..6518d5f56d 100644
+--- a/av1/common/arm/av1_inv_txfm_neon.c
++++ b/av1/common/arm/av1_inv_txfm_neon.c
+@@ -24,3 +24,3 @@
+ #include "av1/common/arm/av1_inv_txfm_neon.h"
+-
++#include "aom_dsp/arm/utils.h"
+ // 1D itx types
+@@ -79,6 +79,6 @@ static INLINE uint8x16_t lowbd_get_recon_16x16_neon(const uint8x16_t pred,
+   temp_output[0] = vaddq_s16(temp_output[0], res0);
+-  temp_output[1] = vreinterpretq_s16_u16(vmovl_u8(vget_high_u8(pred)));
++  temp_output[1] = vreinterpretq_s16_u16(vmovl_high_u8(pred));
+   temp_output[1] = vaddq_s16(temp_output[1], res1);
+   temp_output_8q =
+-      vcombine_u8(vqmovun_s16(temp_output[0]), vqmovun_s16(temp_output[1]));
++      vqmovun_high_s16(vqmovun_s16(temp_output[0]), temp_output[1]);
+   return temp_output_8q;
+@@ -139,18 +139,15 @@ static INLINE void btf_16_lane_1_0_neon(const int16x8_t in0,
+   s0[0] = vmull_lane_s16(vget_low_s16(in0), c, 1);
+-  s0[1] = vmull_lane_s16(vget_high_s16(in0), c, 1);
++  s0[1] = vmull_high_lane_s16(in0, c, 1);
+   s1[0] = vmull_lane_s16(vget_low_s16(in0), c, 0);
+-  s1[1] = vmull_lane_s16(vget_high_s16(in0), c, 0);
++  s1[1] = vmull_high_lane_s16(in0, c, 0);
+ 
+   s0[0] = vmlal_lane_s16(s0[0], vget_low_s16(in1), c, 0);
+-  s0[1] = vmlal_lane_s16(s0[1], vget_high_s16(in1), c, 0);
++  s0[1] = vmlal_high_lane_s16(s0[1], in1, c, 0);
+   s1[0] = vmlsl_lane_s16(s1[0], vget_low_s16(in1), c, 1);
+-  s1[1] = vmlsl_lane_s16(s1[1], vget_high_s16(in1), c, 1);
++  s1[1] = vmlsl_high_lane_s16(s1[1], in1, c, 1);
+ 
+   v0[0] = vrshrn_n_s32(s0[0], INV_COS_BIT);
+-  v0[1] = vrshrn_n_s32(s0[1], INV_COS_BIT);
++  *t0 = vrshrn_high_n_s32(v0[0], s0[1], INV_COS_BIT);
+   v1[0] = vrshrn_n_s32(s1[0], INV_COS_BIT);
+-  v1[1] = vrshrn_n_s32(s1[1], INV_COS_BIT);
+-
+-  *t0 = vcombine_s16(v0[0], v0[1]);
+-  *t1 = vcombine_s16(v1[0], v1[1]);
++  *t1 = vrshrn_high_n_s32(v1[0], s1[1], INV_COS_BIT);
+ }
+@@ -174,8 +171,5 @@ static INLINE void btf_16_lane_2_3_neon(const int16x8_t in0,
+   v0[0] = vrshrn_n_s32(s0[0], INV_COS_BIT);
+-  v0[1] = vrshrn_n_s32(s0[1], INV_COS_BIT);
++  *t0 = vrshrn_high_n_s32(v0[0], s0[1], INV_COS_BIT);
+   v1[0] = vrshrn_n_s32(s1[0], INV_COS_BIT);
+-  v1[1] = vrshrn_n_s32(s1[1], INV_COS_BIT);
+-
+-  *t0 = vcombine_s16(v0[0], v0[1]);
+-  *t1 = vcombine_s16(v1[0], v1[1]);
++  *t1 = vrshrn_high_n_s32(v1[0], s1[1], INV_COS_BIT);
+ }
+@@ -188,13 +182,10 @@ static INLINE void btf_16_neon(const int16x8_t in0, int16_t coef1,
+   s0_l = vmull_n_s16(vget_low_s16(in0), coef1);
+-  s0_h = vmull_n_s16(vget_high_s16(in0), coef1);
++  s0_h = vmull_high_n_s16(in0, coef1);
+   s1_l = vmull_n_s16(vget_low_s16(in0), coef2);
+-  s1_h = vmull_n_s16(vget_high_s16(in0), coef2);
++  s1_h = vmull_high_n_s16(in0, coef2);
+ 
+   v0[0] = vrshrn_n_s32(s0_l, INV_COS_BIT);
+-  v0[1] = vrshrn_n_s32(s0_h, INV_COS_BIT);
++  *t0 = vrshrn_high_n_s32(v0[0], s0_h, INV_COS_BIT);
+   v1[0] = vrshrn_n_s32(s1_l, INV_COS_BIT);
+-  v1[1] = vrshrn_n_s32(s1_h, INV_COS_BIT);
+-
+-  *t0 = vcombine_s16(v0[0], v0[1]);
+-  *t1 = vcombine_s16(v1[0], v1[1]);
++  *t1 = vrshrn_high_n_s32(v1[0], s1_h, INV_COS_BIT);
+ }
+@@ -242,8 +233,5 @@ static INLINE void btf_16_half_neon(int16x8_t *const x, const int16x4_t c) {
+   v0[0] = vrshrn_n_s32(t0[0], INV_COS_BIT);
+-  v0[1] = vrshrn_n_s32(t0[1], INV_COS_BIT);
++  x[0] = vrshrn_high_n_s32(v0[0], t0[1], INV_COS_BIT);
+   v1[0] = vrshrn_n_s32(t1[0], INV_COS_BIT);
+-  v1[1] = vrshrn_n_s32(t1[1], INV_COS_BIT);
+-
+-  x[0] = vcombine_s16(v0[0], v0[1]);
+-  x[1] = vcombine_s16(v1[0], v1[1]);
++  x[1] = vrshrn_high_n_s32(v1[0], t1[1], INV_COS_BIT);
+ }
+@@ -438,6 +426,5 @@ static INLINE void idct8_low1_neon(int16x8_t *in, int16x8_t *out,
+   t32[0] = vmull_n_s16(vget_low_s16(in[0]), (int16_t)cospi[32]);
+-  t32[1] = vmull_n_s16(vget_high_s16(in[0]), (int16_t)cospi[32]);
++  t32[1] = vmull_high_n_s16(in[0], (int16_t)cospi[32]);
+ 
+-  step1 = vcombine_s16(vrshrn_n_s32(t32[0], INV_COS_BIT),
+-                       vrshrn_n_s32(t32[1], INV_COS_BIT));
++  step1 = vrshrn_high_n_s32(vrshrn_n_s32(t32[0], INV_COS_BIT), t32[1], INV_COS_BIT);
+ 
+@@ -478,4 +465,3 @@ static INLINE void load_buffer_32bit_to_16bit_neon(const int32_t *input,
+   for (int i = 0; i < 8; ++i) {
+-    a[i] = vcombine_s16(vmovn_s32(vld1q_s32(input)),
+-                        vmovn_s32(vld1q_s32(input + 4)));
++    a[i] = vmovn_high_s32(vmovn_s32(vld1q_s32(input)), vld1q_s32(input + 4));
+     input += out_size;
+@@ -490,8 +476,8 @@ static INLINE void identity_txfm_round_neon(int16x8_t *input, int16x8_t *output,
+   const int32x4_t dup_bits_n_32x4 = vdupq_n_s32((int32_t)(-bit));
+-  int16x4_t scale = vdup_n_s16(sqrt_2_list[txw_idx]);
+-  int16x4_t low_i16, high_i16;
++  int16x8_t scale = vdupq_n_s16(sqrt_2_list[txw_idx]);
++  int16x4_t low_i16;
+   int32x4_t low_i32, high_i32;
+   for (int i = 0; i < size; i++) {
+-    int32x4_t temp_out_low = vmull_s16(vget_low_s16(input[i]), scale);
+-    int32x4_t temp_out_high = vmull_s16(vget_high_s16(input[i]), scale);
++    int32x4_t temp_out_low = vmull_low_s16(input[i], scale);
++    int32x4_t temp_out_high = vmull_high_s16(input[i], scale);
+     low_i32 = vrshlq_s32(vrshrq_n_s32(temp_out_low, 12), dup_bits_n_32x4);
+@@ -499,4 +485,3 @@ static INLINE void identity_txfm_round_neon(int16x8_t *input, int16x8_t *output,
+     low_i16 = vqmovn_s32(low_i32);
+-    high_i16 = vqmovn_s32(high_i32);
+-    output[i] = vcombine_s16(low_i16, high_i16);
++    output[i] = vqmovn_high_s32(low_i16, high_i32);
+   }
+@@ -507,3 +492,3 @@ static INLINE void round_shift_for_rect(int16x8_t *input, int16x8_t *output,
+   int32x4_t out_low, out_high;
+-  int16x4_t low, high;
++  int16x4_t low;
+ 
+@@ -511,8 +496,6 @@ static INLINE void round_shift_for_rect(int16x8_t *input, int16x8_t *output,
+     out_low = vmull_n_s16(vget_low_s16(input[z]), (int16_t)NewInvSqrt2);
+-    out_high = vmull_n_s16(vget_high_s16(input[z]), (int16_t)NewInvSqrt2);
++    out_high = vmull_high_n_s16(input[z], (int16_t)NewInvSqrt2);
+ 
+     low = vqrshrn_n_s32(out_low, (int32_t)NewSqrt2Bits);
+-    high = vqrshrn_n_s32(out_high, (int32_t)NewSqrt2Bits);
+-
+-    output[z] = vcombine_s16(low, high);
++    output[z] = vqrshrn_high_n_s32(low, out_high, (int32_t)NewSqrt2Bits);
+   }
+diff --git a/av1/common/av1_txfm.h b/av1/common/av1_txfm.h
+index 20049b6806..4f43c08f0a 100644
+--- a/av1/common/av1_txfm.h
++++ b/av1/common/av1_txfm.h
+@@ -220,6 +220,6 @@ extern const int8_t av1_txfm_stage_num_list[TXFM_TYPES];
+ static INLINE int get_txw_idx(TX_SIZE tx_size) {
+-  return tx_size_wide_log2[tx_size] - tx_size_wide_log2[0];
++  return tx_size_wide_log2[tx_size] - 2;
+ }
+ static INLINE int get_txh_idx(TX_SIZE tx_size) {
+-  return tx_size_high_log2[tx_size] - tx_size_high_log2[0];
++  return tx_size_high_log2[tx_size] - 2;
+ }
+diff --git a/av1/encoder/arm/neon/av1_error_neon.c b/av1/encoder/arm/neon/av1_error_neon.c
+index 124c1fdda1..07cca071e0 100644
+--- a/av1/encoder/arm/neon/av1_error_neon.c
++++ b/av1/encoder/arm/neon/av1_error_neon.c
+@@ -15,3 +15,3 @@
+ #include "aom_dsp/arm/mem_neon.h"
+-
++#include "aom_dsp/arm/utils.h"
+ int64_t av1_block_error_neon(const tran_low_t *coeff, const tran_low_t *dqcoeff,
+@@ -28,17 +28,11 @@ int64_t av1_block_error_neon(const tran_low_t *coeff, const tran_low_t *dqcoeff,
+     const int16x8_t diff = vsubq_s16(c, d);
+-    const int16x4_t diff_lo = vget_low_s16(diff);
+-    const int16x4_t diff_hi = vget_high_s16(diff);
+     // diff is 15-bits, the squares 30, so we can store 2 in 31-bits before
+     // accumulating them in 64-bits.
+-    const int32x4_t err0 = vmull_s16(diff_lo, diff_lo);
+-    const int32x4_t err1 = vmlal_s16(err0, diff_hi, diff_hi);
+-    const int64x2_t err2 = vaddl_s32(vget_low_s32(err1), vget_high_s32(err1));
++    const int32x4_t err0 = vmull_low_s16(diff, diff);
++    const int32x4_t err1 = vmlal_high_s16(err0, diff, diff);
++    const int64x2_t err2 = vaddl_low_high_s32(err1);
+     error = vaddq_s64(error, err2);
+-
+-    const int16x4_t coeff_lo = vget_low_s16(c);
+-    const int16x4_t coeff_hi = vget_high_s16(c);
+-    const int32x4_t sqcoeff0 = vmull_s16(coeff_lo, coeff_lo);
+-    const int32x4_t sqcoeff1 = vmlal_s16(sqcoeff0, coeff_hi, coeff_hi);
+-    const int64x2_t sqcoeff2 =
+-        vaddl_s32(vget_low_s32(sqcoeff1), vget_high_s32(sqcoeff1));
++    const int32x4_t sqcoeff0 = vmull_low_s16(c, c);
++    const int32x4_t sqcoeff1 = vmlal_high_s16(sqcoeff0, c, c);
++    const int64x2_t sqcoeff2 = vaddl_low_high_s32(sqcoeff1);
+     sqcoeff = vaddq_s64(sqcoeff, sqcoeff2);
+@@ -70,8 +64,6 @@ int64_t av1_block_error_lp_neon(const int16_t *coeff, const int16_t *dqcoeff,
+     const int16x8_t diff = vsubq_s16(c, d);
+-    const int16x4_t diff_lo = vget_low_s16(diff);
+-    const int16x4_t diff_hi = vget_high_s16(diff);
+     // diff is 15-bits, the squares 30, so we can store 2 in 31-bits before
+     // accumulating them in 64-bits.
+-    const int32x4_t err0 = vmull_s16(diff_lo, diff_lo);
+-    const int32x4_t err1 = vmlal_s16(err0, diff_hi, diff_hi);
++    const int32x4_t err0 = vmull_low_s16(diff, diff);
++    const int32x4_t err1 = vmlal_high_s16(err0, diff, diff);
+     const int64x2_t err2 = vaddl_s32(vget_low_s32(err1), vget_high_s32(err1));
+diff --git a/av1/encoder/arm/neon/av1_fwd_txfm2d_neon.c b/av1/encoder/arm/neon/av1_fwd_txfm2d_neon.c
+index a90cfa8786..0529b35c17 100644
+--- a/av1/encoder/arm/neon/av1_fwd_txfm2d_neon.c
++++ b/av1/encoder/arm/neon/av1_fwd_txfm2d_neon.c
+@@ -21,4 +21,4 @@
+ #include "config/av1_rtcd.h"
+-
+-#define custom_packs_s32(w0, w1) vcombine_s16(vqmovn_s32(w0), vqmovn_s32(w1));
++#include "aom_dsp/arm/utils.h"
++#define custom_packs_s32(w0, w1) vqmovn_high_s32(vqmovn_s32(w0), w1);
+ 
+@@ -248,3 +248,3 @@ static INLINE void store_16bit_to_32bit_w4(const int16x8_t a,
+                                            int32_t *const b) {
+-  vst1q_s32(b, vmovl_s16(vget_low_s16(a)));
++  vst1q_s32(b, vmovl_low_s16((a)));
+ }
+@@ -252,4 +252,4 @@ static INLINE void store_16bit_to_32bit_w4(const int16x8_t a,
+ static INLINE void store_16bit_to_32bit(int16x8_t a, int32_t *b) {
+-  vst1q_s32(b, vmovl_s16(vget_low_s16(a)));
+-  vst1q_s32((b + 4), vmovl_s16(vget_high_s16(a)));
++  vst1q_s32(b, vmovl_low_s16((a)));
++  vst1q_s32((b + 4), vmovl_high_s16((a)));
+ }
+@@ -257,6 +257,6 @@ static INLINE void store_16bit_to_32bit(int16x8_t a, int32_t *b) {
+ static INLINE void store_rect_16bit_to_32bit_w4(
+-    const int16x8_t a, int32_t *const b, const int16x4_t *v_newsqrt2,
++    const int16x8_t a, int32_t *const b, const int16x8_t *v_newsqrt2,
+     const int32x4_t *v_newsqrt2bits) {
+   const int32x4_t b_lo =
+-      vrshlq_s32(vmull_s16(vget_low_s16(a), *v_newsqrt2), *v_newsqrt2bits);
++      vrshlq_s32(vmull_low_s16((a), *v_newsqrt2), *v_newsqrt2bits);
+   vst1q_s32(b, b_lo);
+@@ -331,3 +331,3 @@ static INLINE void store_rect_buffer_16bit_to_32bit_w4(
+     const int out_size) {
+-  const int16x4_t v_newsqrt2 = vdup_n_s16(NewSqrt2);
++  const int16x8_t v_newsqrt2 = vdupq_n_s16(NewSqrt2);
+   const int32x4_t v_newsqrt2bits = vdupq_n_s32(-NewSqrt2Bits);
+@@ -371,6 +371,6 @@ void av1_fadst4x4_neon(const int16x8_t *input, int16x8_t *output,
+ 
+-  u[0] = vmovl_s16(vget_low_s16(input[0]));
+-  u[1] = vmovl_s16(vget_low_s16(input[1]));
+-  u[2] = vmovl_s16(vget_low_s16(input[2]));
+-  u[3] = vmovl_s16(vget_low_s16(input[3]));
++  u[0] = vmovl_low_s16((input[0]));
++  u[1] = vmovl_low_s16((input[1]));
++  u[2] = vmovl_low_s16((input[2]));
++  u[3] = vmovl_low_s16((input[3]));
+   u[4] = vaddq_s32(u[0], u[1]);
+@@ -407,4 +407,4 @@ void av1_fadst4x4_neon(const int16x8_t *input, int16x8_t *output,
+   {                                                                  \
+-    int32x4_t in0_l = vmovl_s16(vget_low_s16(in0));                  \
+-    int32x4_t in1_l = vmovl_s16(vget_low_s16(in1));                  \
++    int32x4_t in0_l = vmovl_low_s16((in0));                  \
++    int32x4_t in1_l = vmovl_low_s16((in1));                  \
+     int32x4_t u0 = vmulq_n_s32(in0_l, w0_l);                         \
+@@ -423,4 +423,4 @@ void av1_fadst4x4_neon(const int16x8_t *input, int16x8_t *output,
+   {                                                                       \
+-    int32x4_t in0_l = vmovl_s16(vget_low_s16(in0));                       \
+-    int32x4_t in1_l = vmovl_s16(vget_low_s16(in1));                       \
++    int32x4_t in0_l = vmovl_low_s16((in0));                       \
++    int32x4_t in1_l = vmovl_low_s16((in1));                       \
+     int32x4_t u0 = vmulq_n_s32(in1_l, w0_h);                              \
+@@ -439,4 +439,4 @@ void av1_fadst4x4_neon(const int16x8_t *input, int16x8_t *output,
+   {                                                                       \
+-    int32x4_t in0_l = vmovl_s16(vget_low_s16(in0));                       \
+-    int32x4_t in1_l = vmovl_s16(vget_low_s16(in1));                       \
++    int32x4_t in0_l = vmovl_low_s16((in0));                       \
++    int32x4_t in1_l = vmovl_low_s16((in1));                       \
+     int32x4_t u0 = vmulq_n_s32(in0_l, w0_l);                              \
+@@ -455,4 +455,4 @@ void av1_fadst4x4_neon(const int16x8_t *input, int16x8_t *output,
+   {                                                                       \
+-    int32x4_t in0_l = vmovl_s16(vget_low_s16(in0));                       \
+-    int32x4_t in1_l = vmovl_s16(vget_low_s16(in1));                       \
++    int32x4_t in0_l = vmovl_low_s16((in0));                       \
++    int32x4_t in1_l = vmovl_low_s16((in1));                       \
+     int32x4_t u0 = vmulq_n_s32(in0_l, w0_l);                              \
+@@ -531,12 +531,12 @@ static void fadst8x4_neon(const int16x8_t *input, int16x8_t *output,
+ 
+-  int32x4_t in0_l = vmovl_s16(vget_low_s16(input[0]));
+-  int32x4_t in0_h = vmovl_s16(vget_high_s16(input[0]));
+-  int32x4_t in1_l = vmovl_s16(vget_low_s16(input[1]));
+-  int32x4_t in1_h = vmovl_s16(vget_high_s16(input[1]));
+-  int32x4_t in2_l = vmovl_s16(vget_low_s16(input[2]));
+-  int32x4_t in2_h = vmovl_s16(vget_high_s16(input[2]));
+-  int32x4_t in3_l = vmovl_s16(vget_low_s16(input[3]));
+-  int32x4_t in3_h = vmovl_s16(vget_high_s16(input[3]));
+-  int32x4_t in7_l = vmovl_s16(vget_low_s16(in7));
+-  int32x4_t in7_h = vmovl_s16(vget_high_s16(in7));
++  int32x4_t in0_l = vmovl_low_s16((input[0]));
++  int32x4_t in0_h = vmovl_high_s16((input[0]));
++  int32x4_t in1_l = vmovl_low_s16((input[1]));
++  int32x4_t in1_h = vmovl_high_s16((input[1]));
++  int32x4_t in2_l = vmovl_low_s16((input[2]));
++  int32x4_t in2_h = vmovl_high_s16((input[2]));
++  int32x4_t in3_l = vmovl_low_s16((input[3]));
++  int32x4_t in3_h = vmovl_high_s16((input[3]));
++  int32x4_t in7_l = vmovl_low_s16((in7));
++  int32x4_t in7_h = vmovl_high_s16((in7));
+ 
+@@ -604,6 +604,6 @@ void av1_fdct4x4_neon(const int16x8_t *input, int16x8_t *output, int8_t cos_bit,
+ 
+-  int32x4_t in12a = vaddl_s16(vget_low_s16(input[1]), vget_low_s16(input[2]));
+-  int32x4_t in12s = vsubl_s16(vget_low_s16(input[1]), vget_low_s16(input[2]));
+-  int32x4_t in03a = vaddl_s16(vget_low_s16(input[0]), vget_low_s16(input[3]));
+-  int32x4_t in03s = vsubl_s16(vget_low_s16(input[0]), vget_low_s16(input[3]));
++  int32x4_t in12a = vaddl_low_s16((input[1]), (input[2]));
++  int32x4_t in12s = vsubl_low_s16((input[1]), (input[2]));
++  int32x4_t in03a = vaddl_low_s16((input[0]), (input[3]));
++  int32x4_t in03s = vsubl_low_s16((input[0]), (input[3]));
+ 
+@@ -632,6 +632,6 @@ void av1_fdct4x4_neon(const int16x8_t *input, int16x8_t *output, int8_t cos_bit,
+   {                                                               \
+-    int32x4_t in_low0 = vmovl_s16(vget_low_s16(in0));             \
+-    int32x4_t in_high0 = vmovl_s16(vget_high_s16(in0));           \
+-    int32x4_t in_low1 = vmovl_s16(vget_low_s16(in1));             \
+-    int32x4_t in_high1 = vmovl_s16(vget_high_s16(in1));           \
++    int32x4_t in_low0 = vmovl_low_s16((in0));             \
++    int32x4_t in_high0 = vmovl_high_s16((in0));           \
++    int32x4_t in_low1 = vmovl_low_s16((in1));             \
++    int32x4_t in_high1 = vmovl_high_s16((in1));           \
+     int32x4_t u0 = vmulq_n_s32(in_low1, w0_h);                    \
+@@ -654,6 +654,6 @@ void av1_fdct4x4_neon(const int16x8_t *input, int16x8_t *output, int8_t cos_bit,
+   {                                                                    \
+-    int32x4_t in_low0 = vmovl_s16(vget_low_s16(in0));                  \
+-    int32x4_t in_high0 = vmovl_s16(vget_high_s16(in0));                \
+-    int32x4_t in_low1 = vmovl_s16(vget_low_s16(in1));                  \
+-    int32x4_t in_high1 = vmovl_s16(vget_high_s16(in1));                \
++    int32x4_t in_low0 = vmovl_low_s16((in0));             \
++    int32x4_t in_high0 = vmovl_high_s16((in0));           \
++    int32x4_t in_low1 = vmovl_low_s16((in1));             \
++    int32x4_t in_high1 = vmovl_high_s16((in1));           \
+     int32x4_t u0 = vmulq_n_s32(in_low1, w0_h);                         \
+@@ -676,6 +676,6 @@ void av1_fdct4x4_neon(const int16x8_t *input, int16x8_t *output, int8_t cos_bit,
+   {                                                                    \
+-    int32x4_t in_low0 = vmovl_s16(vget_low_s16(in0));                  \
+-    int32x4_t in_high0 = vmovl_s16(vget_high_s16(in0));                \
+-    int32x4_t in_low1 = vmovl_s16(vget_low_s16(in1));                  \
+-    int32x4_t in_high1 = vmovl_s16(vget_high_s16(in1));                \
++    int32x4_t in_low0 = vmovl_low_s16((in0));             \
++    int32x4_t in_high0 = vmovl_high_s16((in0));           \
++    int32x4_t in_low1 = vmovl_low_s16((in1));             \
++    int32x4_t in_high1 = vmovl_high_s16((in1));           \
+     int32x4_t u0 = vmulq_n_s32(in_low0, w0_l);                         \
+@@ -698,6 +698,6 @@ void av1_fdct4x4_neon(const int16x8_t *input, int16x8_t *output, int8_t cos_bit,
+   {                                                                     \
+-    int32x4_t in_low0 = vmovl_s16(vget_low_s16(in0));                   \
+-    int32x4_t in_high0 = vmovl_s16(vget_high_s16(in0));                 \
+-    int32x4_t in_low1 = vmovl_s16(vget_low_s16(in1));                   \
+-    int32x4_t in_high1 = vmovl_s16(vget_high_s16(in1));                 \
++    int32x4_t in_low0 = vmovl_low_s16((in0));             \
++    int32x4_t in_high0 = vmovl_high_s16((in0));           \
++    int32x4_t in_low1 = vmovl_low_s16((in1));             \
++    int32x4_t in_high1 = vmovl_high_s16((in1));           \
+     int32x4_t u0 = vmulq_n_s32(in_low1, -w0_h);                         \
+@@ -720,6 +720,6 @@ void av1_fdct4x4_neon(const int16x8_t *input, int16x8_t *output, int8_t cos_bit,
+   {                                                                    \
+-    int32x4_t in_low0 = vmovl_s16(vget_low_s16(in0));                  \
+-    int32x4_t in_high0 = vmovl_s16(vget_high_s16(in0));                \
+-    int32x4_t in_low1 = vmovl_s16(vget_low_s16(in1));                  \
+-    int32x4_t in_high1 = vmovl_s16(vget_high_s16(in1));                \
++    int32x4_t in_low0 = vmovl_low_s16((in0));             \
++    int32x4_t in_high0 = vmovl_high_s16((in0));           \
++    int32x4_t in_low1 = vmovl_low_s16((in1));             \
++    int32x4_t in_high1 = vmovl_high_s16((in1));           \
+     int32x4_t u0 = vmulq_n_s32(in_low1, w0_h);                         \
+@@ -742,6 +742,6 @@ void av1_fdct4x4_neon(const int16x8_t *input, int16x8_t *output, int8_t cos_bit,
+   {                                                                    \
+-    int32x4_t in_low0 = vmovl_s16(vget_low_s16(in0));                  \
+-    int32x4_t in_high0 = vmovl_s16(vget_high_s16(in0));                \
+-    int32x4_t in_low1 = vmovl_s16(vget_low_s16(in1));                  \
+-    int32x4_t in_high1 = vmovl_s16(vget_high_s16(in1));                \
++    int32x4_t in_low0 = vmovl_low_s16((in0));             \
++    int32x4_t in_high0 = vmovl_high_s16((in0));           \
++    int32x4_t in_low1 = vmovl_low_s16((in1));             \
++    int32x4_t in_high1 = vmovl_high_s16((in1));           \
+     int32x4_t u0 = vmulq_n_s32(in_low1, w0_h);                         \
+@@ -2300,6 +2300,5 @@ void av1_lowbd_fwd_txfm2d_4x4_neon(const int16_t *input, int32_t *output,
+   get_flip_cfg(tx_type, &ud_flip, &lr_flip);
+-  const int16x4_t v_shifts = vget_low_s16(vmovl_s8(vld1_s8(&shift[0])));
+-  const int16x8_t v_shift0 = vdupq_lane_s16(v_shifts, 0);
+-  const int16x8_t v_shift1 = vdupq_lane_s16(v_shifts, 1);
+-  const int16x8_t v_shift2 = vdupq_lane_s16(v_shifts, 2);
++  const int16x8_t v_shift0 = vdupq_n_s16((int16_t)shift[0]);
++  const int16x8_t v_shift1 = vdupq_n_s16((int16_t)shift[1]);
++  const int16x8_t v_shift2 = vdupq_n_s16((int16_t)shift[2]);
+   if (ud_flip) {
+@@ -4257,4 +4256,4 @@ static void av1_lowbd_fwd_txfm2d_64x64_neon(const int16_t *input,
+     for (int j = 0; j < width; ++j) {
+-      bufA[j] = vmovl_s16(vget_low_s16(buf[j]));
+-      bufB[j] = vmovl_s16(vget_high_s16(buf[j]));
++      bufA[j] = vmovl_low_s16((buf[j]));
++      bufB[j] = vmovl_high_s16((buf[j]));
+     }
+@@ -4304,4 +4303,4 @@ static void av1_lowbd_fwd_txfm2d_64x32_neon(const int16_t *input,
+     for (int j = 0; j < width; ++j) {
+-      bufA[j] = vmovl_s16(vget_low_s16(buf[j]));
+-      bufB[j] = vmovl_s16(vget_high_s16(buf[j]));
++      bufA[j] = vmovl_low_s16((buf[j]));
++      bufB[j] = vmovl_high_s16((buf[j]));
+     }
+@@ -4354,4 +4353,4 @@ static void av1_lowbd_fwd_txfm2d_32x64_neon(const int16_t *input,
+     for (int j = 0; j < width; ++j) {
+-      bufA[j] = vmovl_s16(vget_low_s16(buf[j]));
+-      bufB[j] = vmovl_s16(vget_high_s16(buf[j]));
++      bufA[j] = vmovl_low_s16((buf[j]));
++      bufB[j] = vmovl_high_s16((buf[j]));
+     }
+diff --git a/av1/encoder/arm/neon/encodetxb_neon.c b/av1/encoder/arm/neon/encodetxb_neon.c
+index 9bb822afa0..dbdbdb7e6e 100644
+--- a/av1/encoder/arm/neon/encodetxb_neon.c
++++ b/av1/encoder/arm/neon/encodetxb_neon.c
+@@ -36,3 +36,3 @@ void av1_txb_init_levels_neon(const tran_low_t *const coeff, const int width,
+       const int16x8_t coeffAB =
+-          vcombine_s16(vqmovn_s32(coeffA), vqmovn_s32(coeffB));
++          vqmovn_high_s32(vqmovn_s32(coeffA), coeffB);
+       const int16x8_t absAB = vqabsq_s16(coeffAB);
+@@ -60,3 +60,3 @@ void av1_txb_init_levels_neon(const tran_low_t *const coeff, const int width,
+       const int16x8_t coeffAB =
+-          vcombine_s16(vqmovn_s32(coeffA), vqmovn_s32(coeffB));
++          vqmovn_high_s32(vqmovn_s32(coeffA), coeffB);
+       const int16x8_t absAB = vqabsq_s16(coeffAB);
+@@ -78,5 +78,5 @@ void av1_txb_init_levels_neon(const tran_low_t *const coeff, const int width,
+         const int16x8_t coeffAB =
+-            vcombine_s16(vqmovn_s32(coeffA), vqmovn_s32(coeffB));
++            vqmovn_high_s32(vqmovn_s32(coeffA), coeffB);
+         const int16x8_t coeffCD =
+-            vcombine_s16(vqmovn_s32(coeffC), vqmovn_s32(coeffD));
++            vqmovn_high_s32(vqmovn_s32(coeffC), coeffD);
+         const int16x8_t absAB = vqabsq_s16(coeffAB);
+@@ -84,3 +84,3 @@ void av1_txb_init_levels_neon(const tran_low_t *const coeff, const int width,
+         const uint8x16_t absABCD = vreinterpretq_u8_s8(
+-            vcombine_s8(vqmovn_s16(absAB), vqmovn_s16(absCD)));
++            vqmovn_high_s16(vqmovn_s16(absAB), absCD));
+         vst1q_u8((ls + j), absABCD);
+@@ -264,6 +264,6 @@ static INLINE uint8x16_t get_coeff_contexts_kernel(uint8x16_t *const level) {
+   level[4] = vminq_u8(level[4], const_3);
+-  count = vaddq_u8(count, level[1]);
+-  count = vaddq_u8(count, level[2]);
++  uint8x16_t temp_sum = vaddq_u8(level[1], level[2]);
+   count = vaddq_u8(count, level[3]);
+-  count = vaddq_u8(count, level[4]);
++  temp_sum = vaddq_u8(temp_sum, level[4]);
++  count = vaddq_u8(count, temp_sum);
+ 
+diff --git a/av1/encoder/arm/neon/highbd_fwd_txfm_neon.c b/av1/encoder/arm/neon/highbd_fwd_txfm_neon.c
+index 273712a9d4..40f0ac60c8 100644
+--- a/av1/encoder/arm/neon/highbd_fwd_txfm_neon.c
++++ b/av1/encoder/arm/neon/highbd_fwd_txfm_neon.c
+@@ -230,8 +230,7 @@ static void fadst4x4_neon(int32x4_t *in, int32x4_t *out, int bit,
+   const int32_t *sinpi = sinpi_arr(bit);
+-  const int32x4_t sinpi4x = vld1q_s32(&sinpi[1]);
+ 
+-  const int32x4_t sinpi1 = vdupq_lane_s32(vget_low_s32(sinpi4x), 0);
+-  const int32x4_t sinpi2 = vdupq_lane_s32(vget_low_s32(sinpi4x), 1);
+-  const int32x4_t sinpi3 = vdupq_lane_s32(vget_high_s32(sinpi4x), 0);
+-  const int32x4_t sinpi4 = vdupq_lane_s32(vget_high_s32(sinpi4x), 1);
++  const int32x4_t sinpi1 = vdupq_n_s32(sinpi[1]);
++  const int32x4_t sinpi2 = vdupq_n_s32(sinpi[2]);
++  const int32x4_t sinpi3 = vdupq_n_s32(sinpi[3]);
++  const int32x4_t sinpi4 = vdupq_n_s32(sinpi[4]);
+   int32x4_t t;
+diff --git a/av1/encoder/arm/neon/quantize_neon.c b/av1/encoder/arm/neon/quantize_neon.c
+index f16d8f1581..0a15287283 100644
+--- a/av1/encoder/arm/neon/quantize_neon.c
++++ b/av1/encoder/arm/neon/quantize_neon.c
+@@ -24,3 +24,3 @@
+ #include "av1/encoder/rd.h"
+-
++#include "aom_dsp/arm/utils.h"
+ void av1_quantize_fp_neon(const tran_low_t *coeff_ptr, intptr_t count,
+@@ -59,7 +59,7 @@ void av1_quantize_fp_neon(const tran_low_t *coeff_ptr, intptr_t count,
+     const int32x4_t v_tmp_lo =
+-        vmull_s16(vget_low_s16(v_tmp), vget_low_s16(v_quant));
++        vmull_low_s16((v_tmp), (v_quant));
+     const int32x4_t v_tmp_hi =
+-        vmull_s16(vget_high_s16(v_tmp), vget_high_s16(v_quant));
++        vmull_high_s16((v_tmp), (v_quant));
+     const int16x8_t v_tmp2 =
+-        vcombine_s16(vshrn_n_s32(v_tmp_lo, 16), vshrn_n_s32(v_tmp_hi, 16));
++        vshrn_high_n_s32(vshrn_n_s32(v_tmp_lo, 16), v_tmp_hi, 16);
+     const uint16x8_t v_nz_mask = vceqq_s16(v_tmp2, v_zero);
+@@ -85,7 +85,7 @@ void av1_quantize_fp_neon(const tran_low_t *coeff_ptr, intptr_t count,
+     const int32x4_t v_tmp_lo =
+-        vmull_s16(vget_low_s16(v_tmp), vget_low_s16(v_quant));
++        vmull_low_s16((v_tmp), (v_quant));
+     const int32x4_t v_tmp_hi =
+-        vmull_s16(vget_high_s16(v_tmp), vget_high_s16(v_quant));
++        vmull_high_s16((v_tmp), (v_quant));
+     const int16x8_t v_tmp2 =
+-        vcombine_s16(vshrn_n_s32(v_tmp_lo, 16), vshrn_n_s32(v_tmp_hi, 16));
++        vshrn_high_n_s32(vshrn_n_s32(v_tmp_lo, 16), v_tmp_hi, 16);
+     const uint16x8_t v_nz_mask = vceqq_s16(v_tmp2, v_zero);
