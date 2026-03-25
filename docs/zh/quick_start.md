@@ -1,16 +1,18 @@
 
 # 快速入门
 
+以png转avif为例，介绍命令行调用和c++调用两种方式。
+
 ## 命令行调用方式
 
-### 1.设置环境变量，其中/home/libavif/install为安装路径
+**步骤1** 设置环境变量，其中`/home/libavif/install`为安装路径。
 
 ``` bash
 export LD_LIBRARY_PATH=/home/libavif/install/lib/:/home/libavif/install/lib64/:$LD_LIBRARY_PATH
 export PATH=/home/libavif/install/bin:$PATH
 ```
 
-### 2.运行png转avif程序
+**步骤2** 运行png转avif程序。
 
 ``` bash
 avifenc input.png output.avif
@@ -18,7 +20,7 @@ avifenc input.png output.avif
 
 ## c++调用方式
 
-### 1.新建quick_start.cpp，并写入下面的内容
+**步骤1** 新建`quick_start.cpp`，并写入下面的内容。
 
 ``` c++
 #include <avif/avif.h>
@@ -211,9 +213,11 @@ int main() {
 }
 ```
 
-### 2.运行程序
+**步骤2** 运行程序。
 
 ``` bash
 g++ -o simple_convert quick_start.cpp   -Ihome/libavif/install/include   -L/home/libavif/install/lib   -lavif -lpng -lz -lm
 ./quick_start 
 ```
+
+AVIF文件已成功生成，表示程序运行成功。

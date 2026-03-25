@@ -7,17 +7,18 @@ libavif是基于AV1编解码器的图像库，用于处理AVIF图像格式。AVI
 # 目录结构
 
 ``` bash
-├── docs/                  #文档
-    ├── zh                 #中文文档
-        ├── deploy.md      #环境部署
-        ├── LICENSE        #文档许可证
-        ├── quick_start.md #快速入门
-├── 0001-aom_3.2.0-optimize-v1.0.1.patch  #aom优化补丁
-├── 0002-avif_0.9.3-optimize-v1.0.1.patch  #avif优化补丁
-├── aom-3.2.0.tar.gz       #aom源码
-├── libavif-0.9.3.tar.gz   #avif源码
-├── LICENSE                #许可证说明文件
-├── README.md              #项目介绍文档
+├── docs/                                   #文档
+    ├── zh                                  #中文文档
+        ├── installation_guide.md           #安装指南
+        ├── LICENSE                         #文档许可证
+        ├── menu_installation_guide.md      #安装导航
+        ├── quick_start.md                  #快速入门
+├── 0001-aom_3.2.0-optimize-v1.0.1.patch    #aom优化补丁
+├── 0002-avif_0.9.3-optimize-v1.0.1.patch   #avif优化补丁
+├── aom-3.2.0.tar.gz                        #aom源码
+├── libavif-0.9.3.tar.gz                    #avif源码
+├── LICENSE                                 #许可证说明文件
+├── README.md                               #项目介绍文档
 ```
 
 # 版本说明
@@ -28,7 +29,7 @@ libavif是基于AV1编解码器的图像库，用于处理AVIF图像格式。AVI
 
 # 环境部署
 
-鲲鹏libavif的环境部署详见[鲲鹏libavif环境部署指南](./docs/zh/deploy.md)。
+鲲鹏libavif的环境部署详见[鲲鹏libavif安装指南](./docs/zh/installation_guide.md)。
 
 # 快速入门
 

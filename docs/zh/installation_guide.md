@@ -1,8 +1,8 @@
-# 鲲鹏libavif环境部署指南
+# 鲲鹏libavif安装指南
 
 ## 安装说明
 
-本文主要介绍鲲鹏优化版libavif的环境部署步骤。
+本文主要介绍鲲鹏优化版libavif的安装步骤。
 
 ## 环境要求
 
@@ -23,20 +23,20 @@
 
 ## 安装步骤
 
-### 1.安装基础环境
+**步骤1** 安装基础环境。
 
 ``` bash
 yum install make libpng libpng-devel zlib-devel cmake gcc gcc-c++ zip unzip which wget expect man pcre-devel autoconf automake libtool nasm bzip2-devel libtool-ltdl-devel gettext-devel texinfo git vim zip perl-IPC-Cmd gdb file -y
 ```
 
-### 2.下载本项目到/home目录下
+**步骤2** 下载本项目到`/home`目录下。
 
 ``` bash
 cd /home
 git clone https://gitcode.com/boostkit/libavif.git
 ```
 
-### 3.应用优化patch
+**步骤3** 应用优化patch。
 
 ``` bash
 cd /home/libavif
@@ -52,7 +52,7 @@ cd /home/libavif/libavif-0.9.3
 patch -p1 < 0002-avif_0.9.3-optimize-v1.0.1.patch
 ```
 
-### 4.切换到“/home/libavif“目录下，将以下代码保存到build.sh脚本中
+**步骤4** 切换到`/home/libavif`目录下，将以下代码保存到build.sh脚本中。
 
 ``` bash
 #!/bin/bash
@@ -76,4 +76,5 @@ sh build.sh
 export LD_LIBRARY_PATH=/home/libavif/install/lib/:/home/libavif/install/lib64/:$LD_LIBRARY_PATH
 /home/libavif/install/bin/avifenc --version
 ```
+
 如果回显正常显示AVIF的版本号，说明安装成功。
