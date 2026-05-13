@@ -45,7 +45,7 @@ PNG格式图片转换成AVIF格式为例，给出快速使用libavif的方法，
 ## 学习文档
 |文档名称|文档简介|
 |--|--|
-|[安装指南](docs/zh/installation_guide.md)|提供libavif源码编译安装的细指导。|
+|[安装指南](docs/zh/installation_guide.md)|提供libavif源码编译安装的详细指导。|
 |[快速入门](docs/zh/quick_start.md)|提供libavif快速使能并验证加速能力的快速入门指导。|
 
 ## 贡献声明

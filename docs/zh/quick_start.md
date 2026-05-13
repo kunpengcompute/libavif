@@ -12,7 +12,7 @@
     export PATH=/home/libavif/install/bin:$PATH
     ```
 
-2. 运行png转avif程序。
+2. 运行PNG转AVIF程序。
 
     ``` bash
     avifenc input.png output.avif
