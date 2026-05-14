@@ -1,9 +1,9 @@
 
 # 快速入门
+在执行本文时，请确认已经完成libavif的安装，如果没有安装，请参考libavif的[安装指南](./installation_guide.md)完成libavif的安装。   
+以PNG格式图片转AVIF格式为例，介绍命令行调用和C++调用两种方式，帮助用户快速上手。
 
-以png转avif为例，介绍命令行调用和C++调用两种方式。
-
-## 命令行调用方式
+## 方式一：命令行调用方式
 
 1. 设置环境变量，其中`/home/libavif/install`为安装路径。
 
@@ -12,13 +12,13 @@
     export PATH=/home/libavif/install/bin:$PATH
     ```
 
-2. 运行png转avif程序。
+2. 运行PNG转AVIF程序。
 
     ``` bash
     avifenc input.png output.avif
     ```
 
-## C++调用方式
+## 方式二：C++调用方式
 
 1. 新建`quick_start.cpp`，并写入下面的内容。
 
