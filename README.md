@@ -45,6 +45,7 @@ libavif是基于AV1编解码器的图像库，用于处理AVIF图像格式。AVI
 PNG格式图片转换成AVIF格式为例，给出快速使用libavif的方法，详见[快速入门](./docs/zh/quick_start.md)。
 
 ## 学习文档
+
 |文档名称|文档简介|
 |--|--|
 |[安装指南](docs/zh/installation_guide.md)|提供libavif源码编译安装的详细指导。|
