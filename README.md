@@ -1,5 +1,7 @@
 # libavif介绍
 
+本文档介绍鲲鹏图像库libavif通过向量优化、算法优化和流程优化提升图片编码性能的方案，涵盖目录结构、版本说明、环境部署与快速入门，适用于需要编译安装并使用libavif完成AVIF图片编码的用户。
+
 ## 项目介绍
 
 鲲鹏图像库libavif代码仓使用了向量优化、算法优化和流程优化等方法针对开源图像库libavif图片编码性能进行了优化。
@@ -50,7 +52,7 @@ PNG格式图片转换成AVIF格式为例，给出快速使用libavif的方法，
 
 ## 贡献声明
 
-欢迎大家为社区做贡献，如果使用过程中有任何问题/建议，或者需要反馈特性需求和bug报告，可以提交[Issues](https://gitcode.com/boostkit/libavif/issues)联系我们，具体贡献方法可参考[这里](https://gitcode.com/boostkit/community/blob/master/docs/contributor/contributing.md)。同时也欢迎大家在[讨论专区](https://gitcode.com/boostkit/community/discussions)展开讨论交流。感谢您的支持。
+欢迎大家为社区做贡献，如果使用过程中有任何问题/建议，或者需要反馈特性需求和bug报告，可以提交[Issues](https://gitcode.com/boostkit/libavif/issues)联系我们，具体贡献方法可参考[贡献指南](https://gitcode.com/boostkit/community/blob/master/docs/contributor/contributing.md)。同时也欢迎大家在[讨论专区](https://gitcode.com/boostkit/community/discussions)展开讨论交流。感谢您的支持。
 
 ## 免责声明
 
@@ -60,3 +62,9 @@ PNG格式图片转换成AVIF格式为例，给出快速使用libavif的方法，
 
 本项目采用Apache License 2.0许可证。详见[LICENSE](./LICENSE)文件。  
 本项目的文档适用CC-BY 4.0许可证，具体请参见[LICENSE](./docs/zh/LICENSE)文件。
+
+   ## 修订记录
+
+| 文档版本 | 发布日期 | 修改说明 |
+| --- | --- | --- |
+| 01 | 2025-09-30 | 第一次正式发布。 |
