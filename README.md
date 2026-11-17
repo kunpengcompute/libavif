@@ -64,7 +64,7 @@ PNG格式图片转换成AVIF格式为例，给出快速使用libavif的方法，
 本项目采用Apache License 2.0许可证。详见[LICENSE](./LICENSE)文件。  
 本项目的文档适用CC-BY 4.0许可证，具体请参见[LICENSE](./docs/zh/LICENSE)文件。
 
-   ## 修订记录
+## 修订记录
 
 | 文档版本 | 发布日期 | 修改说明 |
 | --- | --- | --- |
