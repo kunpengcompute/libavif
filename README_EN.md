@@ -13,7 +13,7 @@ libavif is an image library based on the AV1 codec to process AVIF images. AVIF 
     ├── en                                  # English documentation
         ├── installation_guide.md           # Installation guide
         ├── LICENSE                         # Document license
-        ├── menu_installation_guide.md      # Menu
+        ├── menu_libavif.md                 # Menu
         ├── quick_start.md                  # Quick start
 ├── 0001-aom_3.2.0-optimize-v1.0.1.patch    # AOM optimization patch
 ├── 0002-avif_0.9.3-optimize-v1.0.1.patch   # AVIF optimization patch
